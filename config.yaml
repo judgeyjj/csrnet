@@ -1,0 +1,74 @@
+# CSRNet-STFT-GAN 语音超分训练配置
+#
+# - 基于 CSRNet 论文架构，适配 STFT 复数域（Real/Imag 双通道）
+# - 联合 GAN 训练：生成器 + MSD/MPD/MBD 判别器
+# - 主损失为 Multi-Resolution STFT Loss + 对抗损失 + Feature Matching
+
+device: "cuda"
+seed: 42
+num_epochs: 100
+val_interval: 1
+save_interval: 5
+log_interval: 50
+
+data:
+  # 训练数据路径（与 sr 项目一致）
+  train_dir: "/data01/audio_group/m24_yuanjiajun/AP-BWE/VCTK-Corpus-0.92/wav_test/train/clean"
+  # 验证数据路径
+  val_dir: "/data01/audio_group/m24_yuanjiajun/AP-BWE/VCTK-Corpus-0.92/wav_test/train/eval"
+  
+  target_sr: 48000
+  source_sr_list: [8000, 16000, 24000, 32000]  # 训练时随机选择一种降采样率
+  val_sr_list: [16000]                          # 验证时固定使用 16k
+  segment_seconds: 0.51                         # 与 sr 项目一致
+  batch_size: 8
+  num_workers: 4
+  normalize_audio: true
+  normalize_peak: 0.95
+
+stft:
+  n_fft: 2048
+  hop_length: 512
+  win_length: 2048
+  power_law_alpha: 0.2
+  center: true
+
+model:
+  base_channels: 64
+  num_oeb: 16            # OEB 块数量
+  num_eeb: 16            # EEB 块数量
+  freq_upsample_factor: 1
+
+optimizer:
+  lr_g: 1.0e-4
+  lr_d: 1.0e-4
+  beta1: 0.8
+  beta2: 0.99
+
+scheduler:
+  T_0: 10
+  T_mult: 2
+  eta_min: 1.0e-6
+
+loss:
+  stft_weight: 1.0       # Multi-Resolution STFT Loss 权重
+  spec_l1_weight: 0.1    # 复数谱 L1 权重
+  gan_weight: 1.0        # GAN 对抗损失权重
+  fm_weight: 2.0         # Feature Matching 权重
+  fft_sizes: [512, 1024, 2048]
+  hop_sizes: [128, 256, 512]
+  win_lengths: [512, 1024, 2048]
+
+discriminator:
+  mbd_fft_sizes: [2048, 1024, 512]
+
+output:
+  checkpoint_dir: "/data01/audio_group/m24_yuanjiajun/sr/checkpoints_csrnet"
+
+inference:
+  checkpoint: "/data01/audio_group/m24_yuanjiajun/sr/checkpoints_csrnet/checkpoint_latest.pt"
+  input: "/data01/audio_group/m24_yuanjiajun/AP-BWE/VCTK-Corpus-0.92/wav_test/test/clean"
+  output: "./outputs_csrnet"
+  gt_path: "/data01/audio_group/m24_yuanjiajun/AP-BWE/VCTK-Corpus-0.92/wav_test/test/clean"
+  compute_metrics: true
+  simulate_low_sr: 16000
